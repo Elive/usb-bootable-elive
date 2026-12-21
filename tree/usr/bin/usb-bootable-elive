@@ -6,8 +6,6 @@ el_make_environment
 . gettext.sh
 TEXTDOMAIN="usb_bootable_elive"
 export TEXTDOMAIN
-
-guitool="/usr/bin/zenity --window-icon=/usr/share/icons/gnome/256x256/apps/logo-elive.png"
 url_elive="www.elivecd.org"
 cache_dir="$HOME/.cache/$(basename $0)"
 TMP_PROGRESS_WORKING_f="${cache_dir}/progress-file-working"
@@ -162,19 +160,19 @@ guitool(){
         info)
             guitool working_stop
             el_check_variables "message"
-            $guitool --info --text="$message"
+            guitool info "$message"
 
             ;;
         error)
             guitool working_stop
             el_check_variables "message"
-            $guitool --error --text="$message"
+            guitool error "$message"
 
             ;;
         warning)
             guitool working_stop
             el_check_variables "message"
-            $guitool --warning --text="$message"
+            guitool warning "$message"
 
             ;;
         working_write_progress)
@@ -210,7 +208,7 @@ guitool(){
                 esac
             fi
 
-            { ( while test -f "${TMP_PROGRESS_WORKING_f}" ; do tail -n 1 "$TMP_PROGRESS_WORKING_f" | sed -e 's;\(100\|99\|98\|97\|96\);95;g'  || true ; LC_ALL=C sleep 0.5 ; done | $guitool --progress --text="$message_doing_magic" --auto-close --no-cancel ) & disown ; } 1>/dev/null
+            { ( while test -f "${TMP_PROGRESS_WORKING_f}" ; do tail -n 1 "$TMP_PROGRESS_WORKING_f" | sed -e 's;\(100\|99\|98\|97\|96\);95;g'  || true ; LC_ALL=C sleep 0.5 ; done | guitool progress "$message_doing_magic" nocancel ) & disown ; } 1>/dev/null
 
             ;;
         working_start)
@@ -252,7 +250,7 @@ guitool(){
                 esac
             fi
 
-            { ( while test -s "$TMP_PROGRESS_WORKING_f" ; do echo 10 ; tail -n 1 "$TMP_PROGRESS_WORKING_f" || true ; sleep 1 ; done | $guitool --progress --text="${message_doing_magic}\n\n${message_doing_magic_extra}" --pulsate --auto-close ) & disown ; } 2>/dev/null
+            { ( while test -s "$TMP_PROGRESS_WORKING_f" ; do echo 10 ; tail -n 1 "$TMP_PROGRESS_WORKING_f" || true ; sleep 1 ; done | guitool progress "${message_doing_magic}\n\n${message_doing_magic_extra}" pulsate ) & disown ; } 2>/dev/null
 
             ;;
         working_stop)
@@ -267,7 +265,7 @@ guitool(){
             guitool working_stop
             el_check_variables "message"
 
-            if $guitool --question --text="$message" ; then
+            if guitool question "$message" ; then
                 return 0
             else
                 return 1
@@ -357,7 +355,7 @@ main(){
     done
 
     if [[ "$UID" != 0 ]] && ! groups | grep -wqs disk ; then
-        $guitool --error --text="$( eval_gettext "This tool requires admin privileges. Try running it from a terminal:" ) sudo $(basename $0)"
+        guitool error "$( eval_gettext "This tool requires admin privileges. Try running it from a terminal:" ) sudo $(basename $0)"
         exit 1
     fi
 
@@ -384,7 +382,7 @@ main(){
     # select version {{{
     if ! ((is_image_given)) ; then
         #if guitool question "$( eval_gettext "Do you already have a copy of Elive? (If you don't, we'll try to download one.)" )" ; then
-            image_filename="$( $guitool --file-selection --filename="$( xdg-user-dir DOWNLOAD )/" --file-filter="*.img *.IMG *.iso *.ISO" || echo cancel )"
+            image_filename="$( guitool file "Select ISO/IMG image" "$( xdg-user-dir DOWNLOAD )/" "*.img *.IMG *.iso *.ISO" || echo cancel )"
 
             if [[ -s "$image_filename" ]] && ! [[ "$image_filename" = "cancel" ]] && ! [[ -z "$image_filename" ]] ; then
                 is_image_given=1
@@ -553,7 +551,7 @@ main(){
                         echo "# ${message_downloading}: ${progress} %"
                     fi
                     sleep 5
-                done | $guitool --progress --pulsate --auto-close --text="$( eval_gettext "$message_downloading" )" || exit 1
+                done | guitool progress "$( eval_gettext "$message_downloading" )" pulsate || exit 1
 
                 # cleanups
                 rm -f rcksum-*
@@ -595,7 +593,7 @@ main(){
                 progress="$( cat "$TMP_PROGRESS_WORKING_f" | grep % | tail -1 | tr ' ' '\n' | grep % | sed -e 's|%||g' -e 's|\..*$||g' | tail -1 )"
                 echo "$progress"
                 sleep 5
-            done | $guitool --progress --auto-close --text="$( eval_gettext "$message_downloading" )" || exit 1
+            done | guitool progress "$( eval_gettext "$message_downloading" )" || exit 1
 
             # errors?
             if grep -qs "No space left" "$TMP_ERROR_LOGS_f" "${TMP_PROGRESS_WORKING_f}" ; then
@@ -691,7 +689,7 @@ main(){
     message_select_usb="$( printf "$( eval_gettext "Select the USB device to record the system. All data and partitions inside it will be permanently deleted!" )" "" )"
 
     if ! [[ -n "$image_device" ]] || ! [[ -b "$image_device" ]] ; then
-        image_device="$( $guitool --list --height=300 --width=600 --text="$message_select_usb" --column="$( eval_gettext "Device" )" --column="$( eval_gettext "Size" )" --column="$( eval_gettext "Details" )" "${menu[@]}" || echo cancel )"
+        image_device="$( guitool --width=600 --height=300 list "$message_select_usb" --column="$( eval_gettext "Device" )" --column="$( eval_gettext "Size" )" --column="$( eval_gettext "Details" )" "${menu[@]}" || echo cancel )"
 
         if [[ "$image_device" = "cancel" ]] || [[ -z "$image_device" ]] || [[ ! -b "$image_device" ]] ; then
             if guitool question "$( eval_gettext "You have not selected a device to use. Do you want to exit?" )" ; then
@@ -699,7 +697,7 @@ main(){
             else
                 generate_menu_selector
 
-                image_device="$( $guitool --list --height=300 --width=600 --text="$message_select_usb" --column="$( eval_gettext "Device" )" --column="$( eval_gettext "Size" )" --column="$( eval_gettext "Details" )" "${menu[@]}" || echo cancel )"
+                image_device="$( guitool --width=600 --height=300 list "$message_select_usb" --column="$( eval_gettext "Device" )" --column="$( eval_gettext "Size" )" --column="$( eval_gettext "Details" )" "${menu[@]}" || echo cancel )"
 
                 if [[ "$image_device" = "cancel" ]] || [[ -z "$image_device" ]] || [[ ! -b "$image_device" ]] ; then
                     el_error "wrong device selected: $image_device"
