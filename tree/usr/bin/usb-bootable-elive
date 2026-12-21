@@ -26,13 +26,13 @@ fi
 lockfile="/tmp/.$(basename $0)-${USER}.lock"
 
 exit_ok(){
-    guitool working_stop
+    usb_gui working_stop
     rm -f "$lockfile"
     kill "$pid" 2>/dev/null || kill -9 "$pid" 2>/dev/null || true
     rm -f "$TMP_ERROR_LOGS_f" "$TMP_PROGRESS_WORKING_f"
 }
 exit_error(){
-    guitool working_stop
+    usb_gui working_stop
     rm -f "$lockfile"
     kill "$pid" 2>/dev/null || kill -9 "$pid" 2>/dev/null || true
     if [[ -s "$TMP_ERROR_LOGS_f" ]] ; then
@@ -138,7 +138,7 @@ generate_menu_selector(){
 #    PARAMETERS:  $1 = mode, $2 = message, $3 = "%s" equivalent vars for $2
 #       RETURNS:  value, if needed
 #===============================================================================
-guitool(){
+usb_gui(){
     # pre {{{
     local mode message
     #el_debug
@@ -146,7 +146,7 @@ guitool(){
     mode="$1"
     message="$2"
 
-    el_check_variables "mode|guitool"
+    el_check_variables "mode"
 
     #el_debug "    $FUNCNAME $@"
 
@@ -158,19 +158,19 @@ guitool(){
 
     case "$mode" in
         info)
-            guitool working_stop
+            usb_gui working_stop
             el_check_variables "message"
             guitool info "$message"
 
             ;;
         error)
-            guitool working_stop
+            usb_gui working_stop
             el_check_variables "message"
             guitool error "$message"
 
             ;;
         warning)
-            guitool working_stop
+            usb_gui working_stop
             el_check_variables "message"
             guitool warning "$message"
 
@@ -262,7 +262,7 @@ guitool(){
 
             ;;
         question)
-            guitool working_stop
+            usb_gui working_stop
             el_check_variables "message"
 
             if guitool question "$message" ; then
@@ -271,6 +271,9 @@ guitool(){
                 return 1
             fi
 
+            ;;
+        *)
+            guitool "$@"
             ;;
     esac
     # }}}
@@ -406,8 +409,8 @@ main(){
                 image_extension="iso"
             fi
 
-            guitool working_stop
-            guitool working_start
+            usb_gui working_stop
+            usb_gui working_start
 
             image_stable_url="$( lynx -dump "${url_elive}/download/stable/" | grep "${url_elive}/downloads/stable/.*\.${image_extension}" | sed -e 's|^.*www\.|www.|g' | sort -V | tail -1 )"
             read -r image_stable_url <<< "$image_stable_url"
@@ -477,7 +480,7 @@ main(){
             fi
 
             # get redirector, specially needed for zsync to work
-            guitool working_start
+            usb_gui working_start
             _image_url="$( LC_ALL=C timeout 10 wget --verbose "$image_url" -O /dev/null 2>&1 | grep -i "Location:.*following" | sed -e 's|^Location: ||g' -e 's|\[follow.*$||g' )"
             if [[ "$_image_url" = http* ]] ;  then
                 image_url="$_image_url"
@@ -509,13 +512,13 @@ main(){
         if [[ -s "$image_filename" ]] ; then
             # download ready to use
             # TODO: check md5 to know that is valid
-            guitool working_start
+            usb_gui working_start
             if md5sum -c "${image_md5}" ; then
                 is_checksum_ok=1
             else
                 is_redownload_wanted=1
             fi
-            guitool working_stop
+            usb_gui working_stop
         else
             image_old="$( ls -1 *.img 2>/dev/null | sort -V | tail -1 )"
 
@@ -558,7 +561,7 @@ main(){
 
                 # errors?
                 if grep -qs "No space left" "$TMP_ERROR_LOGS_f" "${TMP_PROGRESS_WORKING_f}" ; then
-                    guitool error "$( eval_gettext "No space left on the device. Free some space on your disk and run this tool again." )"
+                    usb_gui error "$( eval_gettext "No space left on the device. Free some space on your disk and run this tool again." )"
                     rm -f "$image_filename"
                     cd
                     rm -rf "$cache_dir"
@@ -571,11 +574,11 @@ main(){
                     is_checksum_ok=1
                     rm -rf old/
                 else
-                    guitool error "$( eval_gettext "The integrity verification does not match. Run this tool again to try with a new download." )"
+                    usb_gui error "$( eval_gettext "The integrity verification does not match. Run this tool again to try with a new download." )"
                     el_error "md5 verification failed"
                     exit 1
                 fi
-                guitool working_stop
+                usb_gui working_stop
             fi
         fi
 
@@ -597,7 +600,7 @@ main(){
 
             # errors?
             if grep -qs "No space left" "$TMP_ERROR_LOGS_f" "${TMP_PROGRESS_WORKING_f}" ; then
-                guitool error "$( eval_gettext "No space left on the device. Free some space on your disk and run this tool again." )"
+                usb_gui error "$( eval_gettext "No space left on the device. Free some space on your disk and run this tool again." )"
                 rm -f "$image_filename"
                 cd
                 rm -rf "$cache_dir"
@@ -605,17 +608,17 @@ main(){
             fi
 
             # TODO:
-            guitool working_start
+            usb_gui working_start
             if md5sum -c "${image_md5}" ; then
                 is_checksum_ok=1
             else
                 rm -f "$image_filename"
             fi
-            guitool working_stop
+            usb_gui working_stop
         fi
 
         if [[ -s "$image_filename" ]] && ! ((is_checksum_ok)) ; then
-            guitool working_start
+            usb_gui working_start
             if md5sum -c "${image_md5}" ; then
                 is_checksum_ok=1
             else
@@ -624,7 +627,7 @@ main(){
                 el_error "md5 verification failed"
                 exit 1
             fi
-            guitool working_stop
+            usb_gui working_stop
         fi
 
         if ! ((is_checksum_ok)) ; then
@@ -772,7 +775,7 @@ main(){
         if ((is_auto_mode)) ; then
             el_info "$message_recording"
         else
-            guitool working_stop
+            usb_gui working_stop
         fi
 
         # checks {{{
@@ -828,14 +831,14 @@ main(){
         else
             # full write zeroes
             if ((is_full_rewrite)) ; then
-                guitool working_start "$( eval_gettext "Please be patient. Writing an entire USB with zeros is a slow task. This operation will repair or improve your USB media, making it more reliable." )"
+                usb_gui working_start "$( eval_gettext "Please be patient. Writing an entire USB with zeros is a slow task. This operation will repair or improve your USB media, making it more reliable." )"
                 dd if=/dev/zero of="$image_device" bs=8M  2>"$TMP_ERROR_LOGS_f"
                 sync
-                guitool working_stop
+                usb_gui working_stop
             fi
 
             # show gui
-            guitool working_write_progress
+            usb_gui working_write_progress
 
             # first: erase headers to clean trashy bytes
             echo "1" >> "$TMP_PROGRESS_WORKING_f"
@@ -855,7 +858,7 @@ main(){
             sync
         fi
 
-        guitool working_stop
+        usb_gui working_stop
 
         # show possible errors found
         if ((is_record_failed)) ; then
